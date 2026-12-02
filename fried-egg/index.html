@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>焦边流心</title>
+  <style>
+    :root {
+      --bg: #14100d;
+      --panel: #241b14;
+      --panel-2: #2d231a;
+      --line: #3d3227;
+      --text: #f4e8d4;
+      --muted: #a89278;
+      --gold: #e0a24a;
+      --gold-soft: #f0c27a;
+      --danger: #c45c3a;
+      --ok: #d4b45a;
+      --btn: #3a2e22;
+      --btn-hover: #4a3b2c;
+      --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: radial-gradient(ellipse at 50% 30%, #2a2018 0%, #14100d 62%, #0c0a08 100%);
+      color: var(--text);
+      font-family: "Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100%;
+      overflow: hidden;
+    }
+    #app {
+      width: min(1120px, 100vw - 24px);
+      height: min(740px, 100vh - 24px);
+      display: grid;
+      grid-template-columns: 1fr 276px;
+      grid-template-rows: 1fr auto;
+      gap: 14px 16px;
+      position: relative;
+    }
+    #stage {
+      grid-row: 1;
+      grid-column: 1;
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      background: #1a1410;
+      min-height: 0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: default;
+      touch-action: none;
+    }
+    #charge {
+      position: absolute;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      width: 340px;
+      display: none;
+      pointer-events: none;
+      text-align: center;
+    }
+    #charge .charge-label {
+      font-size: 13px;
+      line-height: 1.35;
+      color: #f3d7a8;
+      margin-bottom: 6px;
+      text-shadow: 0 1px 5px rgba(0, 0, 0, 0.85);
+    }
+    #charge .charge-track {
+      width: 100%;
+      height: 22px;
+      border: 1px solid rgba(240, 194, 122, 0.55);
+      border-radius: 10px;
+      background: rgba(20, 16, 12, 0.78);
+      overflow: hidden;
+    }
+    #charge span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: #7dba6a;
+      transition: none;
+    }
+    #charge.ok span { background: #7dba6a; }
+    #charge.warn span { background: #e0a24a; }
+    #charge.bad span { background: #c45c3a; }
+    #side {
+      grid-row: 1 / 3;
+      grid-column: 2;
+      background: linear-gradient(180deg, #2a2118 0%, #1e1712 100%);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: var(--shadow);
+      min-height: 0;
+    }
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--gold-soft);
+    }
+    .sub {
+      margin: -8px 0 4px;
+      color: var(--muted);
+      font-size: 13px;
+      letter-spacing: 0.08em;
+    }
+    .group-label {
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.16em;
+      margin-bottom: 8px;
+    }
+    .heat {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    button {
+      font-family: inherit;
+      color: var(--text);
+      background: var(--btn);
+      border: 1px solid #4a3c30;
+      border-radius: 10px;
+      padding: 10px 8px;
+      font-size: 15px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, color 0.15s;
+    }
+    button:hover { background: var(--btn-hover); }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    button.active-1 {
+      border-color: #c48a4a;
+      background: #4a3418;
+      box-shadow: 0 0 0 1px rgba(196, 138, 74, 0.35);
+    }
+    button.active-2 {
+      border-color: #e0a24a;
+      background: #5a3c14;
+      box-shadow: 0 0 12px rgba(224, 162, 74, 0.35);
+    }
+    button.active-3 {
+      border-color: #ff8a3a;
+      background: #6a3010;
+      color: #ffe4c4;
+      box-shadow: 0 0 16px rgba(255, 110, 40, 0.4);
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .actions button {
+      padding: 12px 10px;
+      font-size: 16px;
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .actions button kbd,
+    .heat-hint kbd,
+    .legend kbd {
+      font-family: inherit;
+      font-size: 11px;
+      color: var(--muted);
+      border: 1px solid #4a3c30;
+      border-radius: 5px;
+      padding: 1px 6px;
+      background: #1a1410;
+    }
+    #btn-plate {
+      background: #4a3818;
+      border-color: #c4a056;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+    }
+    #btn-plate:hover { background: #5a4620; }
+    .legend {
+      font-size: 12px;
+      line-height: 1.7;
+      color: var(--muted);
+      margin-top: auto;
+    }
+    .mute-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    #btn-mute {
+      font-size: 12px;
+      padding: 6px 10px;
+      color: var(--muted);
+    }
+    #hint {
+      grid-row: 2;
+      grid-column: 1;
+      min-height: 52px;
+      background: rgba(36, 27, 20, 0.92);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 16px;
+      color: #ead9c0;
+      font-size: 15px;
+      line-height: 1.5;
+      box-shadow: var(--shadow);
+    }
+    #overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(12, 9, 7, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+    }
+    #overlay.play { display: none; }
+    #overlay.is-result {
+      align-items: flex-end;
+      background: linear-gradient(to top, rgba(12, 9, 7, 0.72) 0%, rgba(12, 9, 7, 0.2) 38%, rgba(12, 9, 7, 0.05) 100%);
+      padding-bottom: 18px;
+    }
+    #overlay.is-result .card {
+      padding: 16px 22px 16px;
+    }
+    #overlay.is-result .result-word { font-size: 32px; }
+    #overlay.is-result .reason { font-size: 18px; margin-bottom: 4px; }
+    #overlay.is-result .why { margin: 4px 0 12px; }
+    .card {
+      width: min(440px, 86%);
+      background: linear-gradient(180deg, #2c231b 0%, #1c1612 100%);
+      border: 1px solid #5a4a38;
+      border-radius: 18px;
+      padding: 28px 28px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+      text-align: center;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 36px;
+      letter-spacing: 0.14em;
+      color: var(--gold-soft);
+    }
+    .card .tagline {
+      color: var(--muted);
+      margin-bottom: 18px;
+      letter-spacing: 0.08em;
+    }
+    .card p {
+      margin: 0 0 10px;
+      font-size: 15px;
+      line-height: 1.7;
+      color: #ead9c0;
+      text-align: left;
+    }
+    .card .why {
+      font-size: 16px;
+      color: var(--text);
+      text-align: center;
+      margin: 8px 0 16px;
+      line-height: 1.7;
+    }
+    .card .result-word {
+      font-size: 40px;
+      letter-spacing: 0.16em;
+      margin: 0 0 6px;
+    }
+    .card .result-word.win { color: var(--ok); }
+    .card .result-word.fail { color: #e08a68; }
+    .card .reason {
+      color: var(--gold-soft);
+      font-size: 20px;
+      letter-spacing: 0.12em;
+      margin-bottom: 8px;
+    }
+    .howto {
+      text-align: left;
+      font-size: 14px;
+      line-height: 1.8;
+      color: #ead9c0;
+      margin: 0 0 20px;
+      padding: 0 0 0 2px;
+    }
+    .card .go {
+      width: 100%;
+      padding: 12px 16px;
+      font-size: 18px;
+      letter-spacing: 0.16em;
+      background: #5a3c14;
+      border-color: var(--gold);
+      font-weight: 600;
+    }
+    .card .go:hover { background: #6a4a1c; }
+    .easter {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      font-style: italic;
+    }
+    @media (max-width: 820px) {
+      #app {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr auto auto;
+        height: min(100vh - 16px, 980px);
+      }
+      #side {
+        grid-row: 3;
+        grid-column: 1;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto auto auto;
+        gap: 10px 14px;
+        padding: 14px;
+      }
+      h1, .sub, .legend, .mute-row { display: none; }
+      #hint { grid-row: 2; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="stage">
+      <canvas id="c"></canvas>
+      <div id="charge">
+        <div class="charge-label">翻面蓄力：绿区松手，按满变红会摊碎</div>
+        <div class="charge-track"><span></span></div>
+      </div>
+      <div id="overlay">
+        <div class="card" id="card"></div>
+      </div>
+    </div>
+    <aside id="side">
+      <h1>焦边流心</h1>
+      <div class="sub">煎一枚荷包蛋</div>
+      <div>
+        <div class="group-label">火力</div>
+        <div class="heat" id="heat-btns">
+          <button type="button" data-heat="0">关火 <kbd>1</kbd></button>
+          <button type="button" data-heat="1">小火 <kbd>2</kbd></button>
+          <button type="button" data-heat="2">中火 <kbd>3</kbd></button>
+          <button type="button" data-heat="3">大火 <kbd>4</kbd></button>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="btn-baste">淋油 <kbd>空格</kbd></button>
+        <button type="button" id="btn-flip">翻面 <kbd>按住 F</kbd></button>
+        <button type="button" id="btn-plate">起锅 <kbd>回车</kbd></button>
+      </div>
+      <div class="legend">
+        看好蛋白是否定型、边缘有没有焦黄酥边、蛋黄还鼓不鼓、亮不亮。<br />
+        蛋白没定型时别翻、别戳蛋黄。翻面按住 F 蓄力，绿区松手，按满变红会摊碎。不必翻面也能过关。煎的时候按 R 可重来；结算后也按 R，回车不会直接开下一局。
+      </div>
+      <div class="mute-row">
+        <button type="button" id="btn-mute">声音：开</button>
+      </div>
+    </aside>
+    <div id="hint">锅已预热。看好颜色，再决定起锅。</div>
+  </div>
+  <script>
+(() => {
+  "use strict";
+
+  const HEAT_POWER = [0, 0.38, 0.72, 1.15];
+  const HEAT_NAME = ["关火", "小火", "中火", "大火"];
+  const WHITE_RATE = 0.062;
+  const EDGE_RATE = 0.060;
+  const EDGE_EXP = 2.0;
+  const YOLK_RATE = 0.022;
+  const BURN_COEF = 0.12;
+  const PAN_LAG = 2.2;
+  const BASTE_CD = 0.8;
+
+  const WIN = {
+    white: 0.72,
+    edgeMin: 0.52,
+    edgeMax: 0.95,
+    yolk: 0.48,
+    burn: 0.42,
+  };
+
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+  const overlay = document.getElementById("overlay");
+  const card = document.getElementById("card");
+  const hintEl = document.getElementById("hint");
+  const chargeEl = document.getElementById("charge");
+  const chargeBar = chargeEl.querySelector("span");
+  const muteBtn = document.getElementById("btn-mute");
+  const heatBtns = [...document.querySelectorAll("#heat-btns button")];
+  const btnBaste = document.getElementById("btn-baste");
+  const btnFlip = document.getElementById("btn-flip");
+  const btnPlate = document.getElementById("btn-plate");
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const mix = (a, b, t) => [
+    lerp(a[0], b[0], t),
+    lerp(a[1], b[1], t),
+    lerp(a[2], b[2], t),
+  ];
+  const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+  const rgb = (c) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------- audio (generated, no files) ----------
+  const audio = {
+    ctx: null,
+    muted: false,
+    sizzle: null,
+    master: null,
+  };
+
+  function ensureAudio() {
+    if (audio.ctx || audio.muted) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ac = new AC();
+    const master = ac.createGain();
+    master.gain.value = 0.18;
+    master.connect(ac.destination);
+
+    const bufferSize = 2 * ac.sampleRate;
+    const noiseBuf = ac.createBuffer(1, bufferSize, ac.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.02 * white) / 1.02;
+      data[i] = white * 0.4 + last * 0.6;
+    }
+    const src = ac.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    const filter = ac.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 1800;
+    filter.Q.value = 0.7;
+    const gain = ac.createGain();
+    gain.gain.value = 0;
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    src.start();
+    audio.ctx = ac;
+    audio.master = master;
+    audio.sizzle = { filter, gain };
+  }
+
+  function setSizzle(heat, burning) {
+    if (!audio.sizzle || audio.muted) return;
+    const target = heat <= 0.02 ? 0 : 0.04 + heat * 0.22 + (burning ? 0.08 : 0);
+    const g = audio.sizzle.gain.gain;
+    const t = audio.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.linearRampToValueAtTime(target, t + 0.12);
+    audio.sizzle.filter.frequency.setTargetAtTime(
+      burning ? 900 : 1400 + heat * 1200,
+      t,
+      0.1
+    );
+  }
+
+  function blip(freq, dur, type, vol) {
+    if (!audio.ctx || audio.muted) return;
+    const ac = audio.ctx;
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = type || "sine";
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.08, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+    o.connect(g);
+    g.connect(audio.master);
+    o.start();
+    o.stop(ac.currentTime + dur + 0.02);
+  }
+
+  function playWin() {
+    blip(523, 0.12, "sine", 0.07);
+    setTimeout(() => blip(659, 0.12, "sine", 0.07), 90);
+    setTimeout(() => blip(784, 0.22, "sine", 0.08), 180);
+  }
+  function playFail() {
+    blip(196, 0.28, "triangle", 0.08);
+    setTimeout(() => blip(147, 0.35, "triangle", 0.06), 120);
+  }
+  function playBaste() {
+    blip(420, 0.06, "sine", 0.04);
+  }
+
+  // ---------- game state ----------
+  let mode = "title"; // title | intro | play | result
+  let lastTs = 0;
+  let seed = 1;
+  let rand = mulberry32(1);
+  let previewOnly = true;
+
+  function freshEgg(startHeat) {
+    return {
+      heat: startHeat,
+      pan: HEAT_POWER[startHeat],
+      white: 0,
+      edge: 0,
+      yolk: 0,
+      burn: 0,
+      broken: false,
+      flipped: false,
+      flipCount: 0,
+      time: 0,
+      basteCd: 0,
+      pokeCount: 0,
+      spread: 0,
+      wobble: 0,
+      flipAnim: 0,
+      flipDir: 1,
+      basteAnim: 0,
+      basteX: 0,
+      yolkLeak: 0,
+      leakAngle: 0.6,
+      smoke: 0,
+      platedWindow: 0,
+    };
+  }
+
+  let egg = freshEgg(2);
+  let result = null;
+  let charging = false;
+  let charge = 0;
+  let pointer = { down: false, x: 0, y: 0, t: 0, fromPan: false };
+  const bubbles = [];
+  const puffs = [];
+  const splashes = [];
+
+  function resetRun(asTitle) {
+    seed = (Math.random() * 0xffffffff) | 0;
+    rand = mulberry32(seed);
+    egg = freshEgg(2);
+    result = null;
+    charging = false;
+    charge = 0;
+    bubbles.length = 0;
+    puffs.length = 0;
+    splashes.length = 0;
+    previewOnly = !!asTitle;
+    if (asTitle) {
+      // a finished 焦边流心 egg for the title art
+      egg.white = 0.86;
+      egg.edge = 0.7;
+      egg.yolk = 0.3;
+      egg.burn = 0.04;
+      egg.spread = 1;
+      egg.heat = 0;
+      egg.pan = 0;
+    }
+  }
+
+  function judgeState(s) {
+    if (s.broken) {
+      return {
+        win: false,
+        title: "摊碎",
+        why: "手太急，或翻面过猛，蛋黄破了，摊成一锅。这锅没法端出去。",
+      };
+    }
+    if (s.burn >= 0.5 || s.edge >= 1.02) {
+      return {
+        win: false,
+        title: "煎焦",
+        why: "火太大，或在锅里搁太久，边缘糊了。要的是焦边，不是焦炭。",
+      };
+    }
+    if (s.yolk >= 0.62) {
+      return {
+        win: false,
+        title: "蛋黄老透",
+        why: "蛋黄已经凝固，流心先下班了。下次早点起锅。",
+      };
+    }
+    const whiteOk = s.white >= WIN.white;
+    const edgeOk = s.edge >= WIN.edgeMin && s.edge <= WIN.edgeMax;
+    const yolkOk = s.yolk <= WIN.yolk;
+    const burnOk = s.burn < WIN.burn;
+    if (whiteOk && edgeOk && yolkOk && burnOk) {
+      return {
+        win: true,
+        title: "焦边流心",
+        why: "边缘焦脆，蛋白定型，蛋黄还是流心。正好，这枚能端上桌。",
+      };
+    }
+    if (!whiteOk && s.white < 0.45) {
+      return {
+        win: false,
+        title: "太生",
+        why: "起锅太早，蛋白还是生的，站都站不住。再等一会儿。",
+      };
+    }
+    if (!whiteOk) {
+      return {
+        win: false,
+        title: "蛋白未定型",
+        why: "蛋白还没定住。再稍煎一会儿，或淋一勺热油，别急着交差。",
+      };
+    }
+    if (yolkOk && s.edge < WIN.edgeMin) {
+      return {
+        win: false,
+        title: "没有焦边",
+        why: "嫩是嫩了，蛋黄也还流着，可边缘还是素的。缺的就是那一圈焦边。",
+      };
+    }
+    if (s.yolk > WIN.yolk) {
+      return {
+        win: false,
+        title: "蛋黄偏老",
+        why: "蛋黄已经不流了。火候过了，有没有焦边都晚了。",
+      };
+    }
+    if (!burnOk || s.edge > WIN.edgeMax) {
+      return {
+        win: false,
+        title: "有点糊了",
+        why: "边缘焦过头，带上糊味了。看到深金黄就可以起，别再熬。",
+      };
+    }
+    return {
+      win: false,
+      title: "火候不对",
+      why: "这枚还差点火候，说不上来，就是不对。",
+    };
+  }
+
+  const WIN_NOTES = [
+    "焦边咬得响，蛋黄还在流。过关。",
+    "就这口感，底下再配一碗热白饭。",
+    "火候盯住了。这才是要的那一枚。",
+    "边缘酥、心是软的。可以端上桌了。",
+  ];
+  const EASTER = [
+    "这枚蛋的火候，比有的账单好看。",
+    "一年创收 8.34 元，还是先把这枚吃了。",
+    "按这节奏挣回一个月订阅，怕是要煎到明年。",
+    "激励账户还剩 1.10 元，这枚先垫垫。",
+  ];
+
+  function finish(reasonResult) {
+    if (mode === "result") return;
+    result = reasonResult || judgeState(egg);
+    mode = "result";
+    charging = false;
+    chargeEl.style.display = "none";
+    hintEl.textContent = result.why;
+    if (result.win) {
+      result.note = WIN_NOTES[(Math.random() * WIN_NOTES.length) | 0];
+      if (Math.random() < 0.22) {
+        result.easter = EASTER[(Math.random() * EASTER.length) | 0];
+      }
+      playWin();
+    } else {
+      playFail();
+    }
+    setSizzle(0, false);
+    showOverlay();
+    syncButtons();
+  }
+
+  function cook(s, dt) {
+    const target = HEAT_POWER[s.heat];
+    s.pan += (target - s.pan) * (1 - Math.exp(-dt * PAN_LAG));
+    if (s.pan < 0.0005) s.pan = 0;
+
+    s.white += s.pan * WHITE_RATE * dt;
+    if (s.flipped) s.white += s.pan * 0.02 * dt;
+    s.edge += Math.pow(Math.max(0, s.pan), EDGE_EXP) * EDGE_RATE * dt;
+    s.yolk += s.pan * YOLK_RATE * dt;
+    if (s.flipped) s.yolk += s.pan * 0.018 * dt;
+
+    if (s.edge > 0.55) s.burn += s.pan * (s.edge - 0.55) * BURN_COEF * dt;
+    if (s.pan >= 1 && s.time > 8) s.burn += (s.pan - 0.9) * 0.03 * dt;
+    if (s.white > 0.95 && s.pan > 0.6) s.burn += 0.02 * s.pan * dt;
+
+    if (s.basteCd > 0) s.basteCd = Math.max(0, s.basteCd - dt);
+    if (s.basteAnim > 0) s.basteAnim = Math.max(0, s.basteAnim - dt * 1.8);
+    if (s.flipAnim > 0) s.flipAnim = Math.max(0, s.flipAnim - dt * 1.7);
+    if (s.wobble > 0) s.wobble = Math.max(0, s.wobble - dt * 2.4);
+    if (s.broken) s.yolkLeak = Math.min(1, s.yolkLeak + dt * 1.6);
+
+    s.time += dt;
+
+    const canPlate = !s.broken
+      && s.white >= WIN.white
+      && s.edge >= WIN.edgeMin && s.edge <= WIN.edgeMax
+      && s.yolk <= WIN.yolk
+      && s.burn < WIN.burn;
+    if (canPlate) {
+      s.platedWindow = (s.platedWindow || 0) + dt;
+      // 中火的「正好」原先还能再挂七八秒；超过约 3.5 秒就偏老，跟大火窗口更接近
+      if (s.platedWindow > 3.5) {
+        s.yolk = Math.max(s.yolk, WIN.yolk + 0.025);
+        s.edge = Math.min(1.12, s.edge + dt * 0.05);
+      }
+    }
+  }
+
+  function doBaste() {
+    if (mode !== "play" || egg.broken || egg.basteCd > 0) return false;
+    egg.white = Math.min(1.2, egg.white + 0.07);
+    egg.edge += 0.015 * (egg.pan + 0.3);
+    if (egg.pan >= 1) egg.yolk += 0.012;
+    egg.basteCd = BASTE_CD;
+    egg.basteAnim = 1;
+    egg.basteX = lerp(-0.15, 0.15, rand());
+    egg.wobble = Math.max(egg.wobble, 0.25);
+    if (egg.white < 0.18) egg.wobble = 0.6;
+    for (let i = 0; i < 8; i++) {
+      splashes.push({
+        x: lerp(-40, 40, rand()),
+        y: lerp(-30, 20, rand()),
+        vx: lerp(-30, 30, rand()),
+        vy: lerp(-40, 10, rand()),
+        life: 1,
+        r: lerp(2, 4, rand()),
+      });
+    }
+    playBaste();
+    return true;
+  }
+
+  function doFlip(force) {
+    if (mode !== "play" || egg.broken || egg.flipAnim > 0.2) return false;
+    const f = clamp(force, 0, 1);
+    if (egg.white < 0.5) {
+      breakEgg(0.4 + rand() * 1.2);
+      return true;
+    }
+    if (f < 0.28) {
+      egg.wobble = 0.8;
+      if (egg.white < 0.55) breakEgg(egg.leakAngle || 0.8);
+      else hintEl.textContent = "力道太轻，没翻过去。按住蓄力再松手。";
+      return true;
+    }
+    if (f > 0.88) {
+      // 蛋白已经定型时，只有按满才摊碎；生一点则红区就会破
+      if (f > 0.96 || egg.white < 0.7) {
+        breakEgg(-0.3 - rand() * 1.5);
+        return true;
+      }
+    }
+    if (egg.white < 0.58) {
+      breakEgg(rand() * 6.28);
+      return true;
+    }
+    egg.flipped = true;
+    egg.flipCount += 1;
+    egg.white = Math.min(1.2, egg.white + 0.05);
+    egg.flipAnim = 1;
+    egg.flipDir = f > 0.5 ? 1 : -1;
+    egg.wobble = 0.45;
+    if (egg.flipCount >= 2 && f > 0.7) {
+      breakEgg(1.2);
+      return true;
+    }
+    for (let i = 0; i < 10; i++) {
+      splashes.push({
+        x: lerp(-50, 50, rand()),
+        y: lerp(-40, 30, rand()),
+        vx: lerp(-80, 80, rand()),
+        vy: lerp(-70, 20, rand()),
+        life: 1,
+        r: lerp(2, 5, rand()),
+      });
+    }
+    blip(330, 0.08, "sine", 0.05);
+    return true;
+  }
+
+  function breakEgg(angle) {
+    egg.broken = true;
+    egg.yolkLeak = 1;
+    egg.leakAngle = angle;
+    egg.wobble = 1;
+    finish(judgeState(egg));
+  }
+
+  function pokeYolk() {
+    if (mode !== "play" || egg.broken) return;
+    if (egg.white >= 0.45) {
+      egg.wobble = 0.25;
+      return;
+    }
+    egg.pokeCount += 1;
+    egg.wobble = 1;
+    if (egg.pokeCount === 1) {
+      hintEl.textContent = "别拿铲子去捅蛋黄，膜还很薄。";
+      blip(180, 0.08, "triangle", 0.05);
+    } else {
+      breakEgg(-0.8);
+    }
+  }
+
+  function setHeat(level) {
+    if (mode !== "play") return;
+    egg.heat = clamp(level | 0, 0, 3);
+    syncButtons();
+    ensureAudio();
+  }
+
+  function plateUp() {
+    if (mode !== "play" || egg.broken) return;
+    finish(judgeState(egg));
+  }
+
+  // ---------- particles ----------
+  function spawnParticles(dt) {
+    const heat = egg.pan;
+    if (heat > 0.15 && egg.spread > 0.7 && !egg.broken) {
+      if (rand() < heat * 0.8 * dt * 8) {
+        const a = rand() * Math.PI * 2;
+        const r = lerp(90, 175, rand());
+        bubbles.push({
+          x: Math.cos(a) * r,
+          y: Math.sin(a) * r * 0.9,
+          r: lerp(1.2, 3.2, rand()),
+          life: lerp(0.4, 1.1, rand()),
+          max: 1,
+        });
+      }
+    }
+    bubbles.forEach((b) => {
+      b.life -= dt;
+      b.y -= dt * 8;
+    });
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      if (bubbles[i].life <= 0) bubbles.splice(i, 1);
+    }
+    if (bubbles.length > 80) bubbles.splice(0, bubbles.length - 80);
+
+    const wantSteam = egg.pan > 0.3 && egg.white > 0.3 && egg.burn < 0.35;
+    const wantSmoke = egg.burn > 0.18 || egg.edge > 0.9;
+    if (wantSmoke && rand() < (0.3 + egg.burn) * dt * 10) {
+      puffs.push({
+        x: lerp(-80, 80, rand()),
+        y: lerp(-40, 10, rand()),
+        vx: lerp(-12, 12, rand()),
+        vy: lerp(-50, -25, rand()),
+        life: lerp(0.8, 1.6, rand()),
+        max: 1,
+        r: lerp(8, 16, rand()),
+        smoke: true,
+      });
+    } else if (wantSteam && rand() < egg.pan * dt * 6) {
+      puffs.push({
+        x: lerp(-50, 50, rand()),
+        y: lerp(-30, 10, rand()),
+        vx: lerp(-8, 8, rand()),
+        vy: lerp(-40, -20, rand()),
+        life: lerp(0.5, 1.1, rand()),
+        max: 1,
+        r: lerp(6, 12, rand()),
+        smoke: false,
+      });
+    }
+    puffs.forEach((p) => {
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.r += dt * 8;
+    });
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      if (puffs[i].life <= 0) puffs.splice(i, 1);
+    }
+    splashes.forEach((s) => {
+      s.life -= dt * 2;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vy += 120 * dt;
+    });
+    for (let i = splashes.length - 1; i >= 0; i--) {
+      if (splashes[i].life <= 0) splashes.splice(i, 1);
+    }
+  }
+
+  // ---------- layout / hit tests ----------
+  let layout = {
+    w: 800,
+    h: 600,
+    cx: 400,
+    cy: 310,
+    panR: 210,
+  };
+
+  function resize() {
+    const stage = document.getElementById("stage");
+    const rect = stage.getBoundingClientRect();
+    const dpr = Math.max(1, Math.min(2.5, window.devicePixelRatio || 1));
+    canvas.width = Math.max(1, rect.width * dpr);
+    canvas.height = Math.max(1, rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    layout.w = rect.width;
+    layout.h = rect.height;
+    layout.cx = rect.width * 0.5;
+    layout.cy = rect.height * 0.5 + 6;
+    layout.panR = Math.min(rect.width, rect.height) * 0.33;
+  }
+
+  function canvasPoint(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  function inPan(x, y) {
+    const dx = x - layout.cx;
+    const dy = (y - layout.cy) / 0.95;
+    return dx * dx + dy * dy <= (layout.panR * 0.92) ** 2;
+  }
+
+  function inYolk(x, y) {
+    const p = eggPoint();
+    const dx = x - p.yx;
+    const dy = y - p.yy;
+    const r = layout.panR * 0.195 * (egg.broken ? 0.85 : 1);
+    return dx * dx + dy * dy <= r * r;
+  }
+
+  function eggPoint() {
+    const { cx, cy, panR } = layout;
+    const offx = panR * 0.04;
+    const offy = -panR * 0.02;
+    return {
+      cx: cx + offx,
+      cy: cy + offy,
+      yx: cx + offx + panR * 0.02,
+      yy: cy + offy - panR * 0.015,
+    };
+  }
+
+  // ---------- renderer ----------
+  function whitePath(c, cx, cy, rx, ry, spread, broken) {
+    c.beginPath();
+    const n = 28;
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const wob =
+        1 +
+        0.1 * Math.sin(a * 3 + seed * 0.001) +
+        0.055 * Math.sin(a * 5 - seed * 0.002) +
+        0.04 * Math.sin(a * 2 + 0.7);
+      let rupture = 1;
+      if (broken) {
+        const d = Math.atan2(Math.sin(a - egg.leakAngle), Math.cos(a - egg.leakAngle));
+        const ad = Math.abs(Math.atan2(Math.sin(a - egg.leakAngle), Math.cos(a - egg.leakAngle)));
+        if (ad < 0.7) rupture = 1 + egg.yolkLeak * 0.45 * (1 - ad / 0.7);
+      }
+      const w = (egg.wobble || 0) * 0.03 * Math.sin(a * 4 + performance.now() / 80);
+      const x = cx + Math.cos(a) * rx * wob * spread * rupture * (1 + w);
+      const y = cy + Math.sin(a) * ry * wob * spread * rupture * (1 + w);
+      if (i === 0) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
+    c.closePath();
+  }
+
+  function edgeColor(t) {
+    // t: edge doneness, plus burn
+    const v = t + egg.burn * 0.35;
+    if (v <= 0.25) return mix([255, 246, 220], [242, 210, 140], v / 0.25);
+    if (v <= 0.52) return mix([242, 210, 140], [210, 140, 40], (v - 0.25) / 0.27);
+    if (v <= 0.75) return mix([210, 140, 40], [168, 78, 22], (v - 0.52) / 0.23);
+    if (v <= 0.95) return mix([168, 78, 22], [80, 36, 16], (v - 0.75) / 0.2);
+    return mix([80, 36, 16], [18, 10, 6], clamp((v - 0.95) / 0.2, 0, 1));
+  }
+
+  function drawBackground(c, w, h) {
+    const g = c.createRadialGradient(w * 0.5, h * 0.42, 20, w * 0.5, h * 0.5, h * 0.75);
+    g.addColorStop(0, "#3a2a1c");
+    g.addColorStop(0.45, "#241910");
+    g.addColorStop(1, "#100c0a");
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+
+    // faint wood grain
+    c.save();
+    c.globalAlpha = 0.07;
+    c.strokeStyle = "#000";
+    c.lineWidth = 1;
+    for (let i = 0; i < 18; i++) {
+      c.beginPath();
+      const y = (h / 18) * i + 8 * Math.sin(i * 1.3);
+      c.moveTo(0, y);
+      c.bezierCurveTo(w * 0.3, y + 6, w * 0.6, y - 8, w, y + 2);
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  function drawFlames(c, cx, cy, panR, heat, t) {
+    if (heat < 0.04) return;
+    c.save();
+    const glow = c.createRadialGradient(cx, cy + 10, panR * 0.5, cx, cy + 10, panR * 1.45);
+    glow.addColorStop(0, `rgba(255, 130, 40, ${0.04 + heat * 0.14})`);
+    glow.addColorStop(0.55, `rgba(255, 90, 20, ${0.05 + heat * 0.14})`);
+    glow.addColorStop(1, "rgba(255, 40, 0, 0)");
+    c.fillStyle = glow;
+    c.fillRect(cx - panR * 1.55, cy - panR * 1.55, panR * 3.1, panR * 3.1);
+
+    const rim = panR * 1.15;
+    const handleA = 0.72;
+    const n = 20;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + 0.08 * Math.sin(i * 2.3);
+      let da = Math.atan2(Math.sin(a - handleA), Math.cos(a - handleA));
+      if (Math.abs(da) < 0.38) continue;
+      const flick = 0.55 + 0.45 * Math.sin(t * 15 + i * 2.1) * (0.4 + 0.6 * Math.sin(t * 29 + i * 0.9));
+      const vary = 0.55 + 0.7 * (0.5 + 0.5 * Math.sin(i * 3.7 + 0.4));
+      const len = (8 + 36 * heat) * flick * vary;
+      const x0 = cx + Math.cos(a) * rim;
+      const y0 = cy + Math.sin(a) * rim * 0.98 + 8;
+      const midA = a + 0.07 * Math.sin(t * 20 + i * 1.4);
+      const x1 = cx + Math.cos(a) * (rim + len);
+      const y1 = cy + Math.sin(a) * (rim + len) * 0.98 + 8;
+      const grd = c.createLinearGradient(x0, y0, x1, y1);
+      if (heat < 0.5) {
+        grd.addColorStop(0, `rgba(70, 170, 255, ${0.4 + heat * 0.3})`);
+        grd.addColorStop(0.4, `rgba(255, 190, 70, ${0.45 + heat * 0.3})`);
+        grd.addColorStop(1, "rgba(255, 80, 20, 0)");
+      } else {
+        grd.addColorStop(0, `rgba(255, 210, 80, ${0.5 + heat * 0.25})`);
+        grd.addColorStop(0.4, `rgba(255, 130, 30, ${0.6 + heat * 0.2})`);
+        grd.addColorStop(1, "rgba(180, 20, 0, 0)");
+      }
+      c.strokeStyle = grd;
+      c.lineWidth = 4 + 5 * heat * vary;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(x0, y0);
+      c.quadraticCurveTo(
+        cx + Math.cos(midA) * (rim + len * 0.4),
+        cy + Math.sin(midA) * (rim + len * 0.4) * 0.98 + 8,
+        x1,
+        y1
+      );
+      c.stroke();
+    }
+    c.restore();
+  }
+
+
+  function drawPan(c, cx, cy, panR) {
+    c.save();
+    c.translate(cx, cy);
+    c.rotate(0.72);
+    const hr = panR;
+    const hg = c.createLinearGradient(hr * 0.85, 0, hr * 1.85, 0);
+    hg.addColorStop(0, "#2a2622");
+    hg.addColorStop(0.2, "#1a1816");
+    hg.addColorStop(0.8, "#3a322c");
+    hg.addColorStop(1, "#1c1916");
+    c.fillStyle = hg;
+    c.beginPath();
+    c.roundRect(hr * 0.82, -panR * 0.09, panR * 1.05, panR * 0.18, 10);
+    c.fill();
+    c.strokeStyle = "rgba(255,230,200,0.12)";
+    c.lineWidth = 2;
+    c.stroke();
+    c.beginPath();
+    c.ellipse(hr * 1.74, 0, panR * 0.07, panR * 0.055, 0, 0, Math.PI * 2);
+    c.fillStyle = "#120f0d";
+    c.fill();
+    c.strokeStyle = "rgba(255,230,200,0.2)";
+    c.stroke();
+    c.restore();
+
+    c.save();
+    c.beginPath();
+    c.ellipse(cx, cy, panR * 1.12, panR * 1.08, 0, 0, Math.PI * 2);
+    c.fillStyle = "#1c1a18";
+    c.fill();
+
+    const rim = c.createLinearGradient(cx - panR, cy - panR, cx + panR, cy + panR);
+    rim.addColorStop(0, "#6a645c");
+    rim.addColorStop(0.25, "#2a2622");
+    rim.addColorStop(0.5, "#8a8278");
+    rim.addColorStop(0.8, "#2c2824");
+    rim.addColorStop(1, "#5a544c");
+    c.lineWidth = panR * 0.11;
+    c.strokeStyle = rim;
+    c.stroke();
+
+    c.beginPath();
+    c.ellipse(cx, cy, panR * 0.98, panR * 0.95, 0, 0, Math.PI * 2);
+    const well = c.createRadialGradient(cx - panR * 0.2, cy - panR * 0.25, 10, cx, cy, panR);
+    well.addColorStop(0, "#3a342e");
+    well.addColorStop(0.5, "#1a1614");
+    well.addColorStop(1, "#0c0a09");
+    c.fillStyle = well;
+    c.fill();
+
+    c.beginPath();
+    c.ellipse(cx, cy, panR * 0.9, panR * 0.87, 0, 0, Math.PI * 2);
+    const oilA = 0.45 + egg.pan * 0.15;
+    const oil = c.createRadialGradient(cx - 20, cy - 30, 10, cx, cy, panR * 0.9);
+    oil.addColorStop(0, rgba([210, 160, 55], 0.36 * oilA * 2));
+    oil.addColorStop(0.4, rgba([160, 100, 24], 0.4));
+    oil.addColorStop(1, rgba([70, 40, 10], 0.22));
+    c.fillStyle = oil;
+    c.fill();
+
+    c.beginPath();
+    c.ellipse(cx - panR * 0.22, cy - panR * 0.28, panR * 0.28, panR * 0.12, -0.5, 0, Math.PI * 2);
+    c.fillStyle = "rgba(255, 230, 160, 0.07)";
+    c.fill();
+    c.restore();
+  }
+
+  function drawEgg(c) {
+    const { panR } = layout;
+    const p = eggPoint();
+    const spread = clamp(egg.spread, 0.15, 1);
+    const rx = panR * 0.62;
+    const ry = panR * 0.54;
+    const t = performance.now() / 1000;
+
+    c.save();
+    c.translate(p.cx, p.cy);
+    if (egg.flipAnim > 0) {
+      const f = egg.flipAnim;
+      const k = 1 - f;
+      const bounce = Math.sin(k * Math.PI);
+      c.translate(egg.flipDir * bounce * 20, -bounce * panR * 0.35);
+      c.scale(1 + bounce * 0.05, 1 - bounce * 0.75);
+      c.rotate(egg.flipDir * k * Math.PI);
+    }
+    if (egg.wobble > 0) {
+      c.rotate(Math.sin(t * 18) * egg.wobble * 0.04);
+      c.scale(1 + Math.sin(t * 12) * egg.wobble * 0.02, 1 - Math.sin(t * 12) * egg.wobble * 0.02);
+    }
+    c.translate(-p.cx, -p.cy);
+
+    const wSet = clamp(egg.white, 0, 1);
+
+    // white first so the 焦边 can sit on top and stay visible
+    whitePath(c, p.cx, p.cy, rx, ry, spread, egg.broken);
+    const rawAlpha = lerp(0.18, 1, Math.pow(clamp(wSet / 0.78, 0, 1), 0.85));
+    const cookedCol = mix([255, 250, 235], [255, 246, 220], clamp((wSet - 0.5) * 2, 0, 1));
+    const dryCol = mix(cookedCol, [238, 224, 198], clamp((egg.white - 0.95) * 2, 0, 1));
+    const wg = c.createRadialGradient(p.yx, p.yy, panR * 0.12, p.cx, p.cy, rx * spread * 1.02);
+    if (wSet < 0.62) {
+      const innerA = 0.06 + wSet * 0.25;
+      wg.addColorStop(0, rgba([255, 255, 250], innerA));
+      wg.addColorStop(0.45, rgba([255, 248, 230], rawAlpha * 0.55));
+      wg.addColorStop(1, rgba([250, 240, 214], rawAlpha));
+    } else {
+      const rimMix = mix(dryCol, edgeColor(Math.max(0.2, egg.edge * 0.55)), 0.22);
+      wg.addColorStop(0, rgba([255, 252, 242], 1));
+      wg.addColorStop(0.72, rgb(dryCol));
+      wg.addColorStop(1, rgba(rimMix, 1));
+    }
+    c.fillStyle = wg;
+    c.fill();
+
+    const unset = clamp(1 - egg.white / 0.8, 0, 1);
+    if (unset > 0.08 && !egg.broken) {
+      const g = c.createRadialGradient(p.yx, p.yy, panR * 0.08, p.yx, p.yy, panR * (0.18 + 0.22 * unset));
+      g.addColorStop(0, rgba([255, 255, 250], 0.1 * unset));
+      g.addColorStop(1, rgba([255, 255, 250], 0));
+      c.beginPath();
+      c.ellipse(p.yx, p.yy, panR * (0.18 + 0.22 * unset), panR * (0.16 + 0.18 * unset), 0.15, 0, Math.PI * 2);
+      c.fillStyle = g;
+      c.fill();
+    }
+
+    // crispy / burnt rim drawn on top of the white
+    if (egg.edge > 0.14 && spread > 0.55) {
+      whitePath(c, p.cx, p.cy, rx, ry, spread, egg.broken);
+      const ec = edgeColor(egg.edge);
+      const aStroke = clamp((egg.edge - 0.12) * 2.2, 0, 0.95);
+      c.strokeStyle = rgba(ec, aStroke);
+      c.lineWidth = lerp(5, 13, clamp((egg.edge - 0.15) / 0.7, 0, 1));
+      c.lineJoin = "round";
+      c.lineCap = "round";
+      c.stroke();
+
+      const laceN = 26;
+      for (let i = 0; i < laceN; i++) {
+        const a = (i / laceN) * Math.PI * 2 + 0.16 * Math.sin(i * 3.1 + seed);
+        const wob = 1 + 0.1 * Math.sin(a * 3 + seed * 0.001) + 0.04 * Math.sin(a * 5 - seed * 0.002);
+        const k = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(i * 2.7 + seed * 0.01));
+        const reach = 1.03 + 0.08 * k;
+        const x = p.cx + Math.cos(a) * rx * wob * spread * reach;
+        const y = p.cy + Math.sin(a) * ry * wob * spread * reach;
+        const col = edgeColor(egg.edge - 0.04 + 0.12 * k);
+        c.beginPath();
+        c.ellipse(x, y, 6.5 + 6 * k, 2.8 + 2.8 * k, a, 0, Math.PI * 2);
+        c.fillStyle = rgba(col, aStroke * (0.7 + 0.3 * k));
+        c.fill();
+        if (k > 0.62 && egg.edge > 0.42) {
+          c.beginPath();
+          c.ellipse(x + Math.cos(a) * 2, y + Math.sin(a) * 2, 1.6 + 1.4 * k, 1.1 + 0.8 * k, a, 0, Math.PI * 2);
+          c.fillStyle = rgba([40, 24, 8], 0.28 + 0.25 * clamp(egg.edge, 0, 1));
+          c.fill();
+        }
+      }
+    }
+
+
+    if (egg.broken && egg.yolkLeak > 0) {
+      const ang = egg.leakAngle;
+      const leak = egg.yolkLeak;
+      c.save();
+      c.translate(p.yx, p.yy);
+      c.rotate(ang);
+      c.beginPath();
+      c.moveTo(-8, -6);
+      c.bezierCurveTo(20, -30 * leak, 80 * leak, 10, 70 * leak + 20, 18 * leak);
+      c.bezierCurveTo(50 * leak, 40 * leak, 10, 36, -6, 10);
+      c.closePath();
+      const lg = c.createLinearGradient(0, 0, 80 * leak, 20);
+      lg.addColorStop(0, "#f0b01e");
+      lg.addColorStop(0.5, "#e89410");
+      lg.addColorStop(1, rgba([200, 110, 20], 0.85));
+      c.fillStyle = lg;
+      c.globalAlpha = 0.92;
+      c.fill();
+      c.restore();
+    }
+
+    drawYolk(c, p.yx, p.yy, panR);
+    c.restore();
+  }
+
+
+  function drawYolk(c, x, y, panR) {
+    const runny = clamp(1 - Math.max(0, egg.yolk - 0.38) / 0.28, 0, 1);
+    const old = clamp((egg.yolk - 0.46) / 0.28, 0, 1);
+    let r = panR * lerp(0.2, 0.175, old);
+    if (egg.broken) r *= lerp(1, 0.72, egg.yolkLeak);
+    const squat = lerp(0.96, 1.12, old);
+    const ry = r * lerp(0.96, 0.82, old) * squat;
+
+    c.beginPath();
+    c.ellipse(x + 3, y + 5, r * 1.05, ry * 1.05, 0, 0, Math.PI * 2);
+    c.fillStyle = "rgba(80, 40, 10, 0.18)";
+    c.fill();
+
+    const deep = mix([230, 130, 8], [200, 170, 70], old);
+    const mid = mix([255, 170, 22], [220, 190, 80], old);
+    const hi = mix([255, 210, 70], [236, 210, 110], old);
+    const g = c.createRadialGradient(x - r * 0.25, y - r * 0.3, r * 0.1, x, y + r * 0.1, r);
+    g.addColorStop(0, rgb(hi));
+    g.addColorStop(0.45, rgb(mid));
+    g.addColorStop(1, rgb(deep));
+    c.beginPath();
+    c.ellipse(x, y, r, ry, 0, 0, Math.PI * 2);
+    c.fillStyle = g;
+    c.fill();
+
+    c.strokeStyle = rgba(mix(deep, [180, 90, 10], 0.3), 0.35);
+    c.lineWidth = 1.5;
+    c.stroke();
+
+    if (!egg.broken || egg.yolkLeak < 0.5) {
+      const hs = lerp(1, 0.15, old * 1.1);
+      c.beginPath();
+      c.ellipse(x - r * 0.28, y - r * 0.32, r * 0.28 * hs, r * 0.16 * hs, -0.5, 0, Math.PI * 2);
+      c.fillStyle = rgba([255, 255, 240], 0.7 * runny + 0.08);
+      c.fill();
+      c.beginPath();
+      c.ellipse(x - r * 0.08, y - r * 0.05, r * 0.08 * hs, r * 0.05 * hs, 0, 0, Math.PI * 2);
+      c.fillStyle = rgba([255, 255, 255], 0.5 * runny);
+      c.fill();
+    }
+
+    if (old > 0.55) {
+      c.strokeStyle = rgba([160, 120, 40], (old - 0.55) * 0.7);
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(x, y, r * 0.55, 0.4, 1.4);
+      c.stroke();
+      c.beginPath();
+      c.arc(x + 2, y + 2, r * 0.35, 2.2, 3.1);
+      c.stroke();
+    }
+
+    if (egg.broken) {
+      c.beginPath();
+      c.arc(x + Math.cos(egg.leakAngle) * r * 0.6, y + Math.sin(egg.leakAngle) * ry * 0.6, r * 0.35, 0, Math.PI * 2);
+      c.fillStyle = rgba([180, 90, 10], 0.45 * egg.yolkLeak);
+      c.fill();
+    }
+  }
+
+  function drawParticles(c) {
+    const { cx, cy } = layout;
+    const p = eggPoint();
+    for (const b of bubbles) {
+      c.beginPath();
+      c.arc(p.cx + b.x, p.cy + b.y, b.r, 0, Math.PI * 2);
+      c.strokeStyle = rgba([255, 230, 160], 0.35 * b.life);
+      c.lineWidth = 1;
+      c.stroke();
+    }
+    for (const s of splashes) {
+      c.beginPath();
+      c.arc(p.cx + s.x, p.cy + s.y, s.r, 0, Math.PI * 2);
+      c.fillStyle = rgba([200, 140, 40], 0.55 * s.life);
+      c.fill();
+    }
+    for (const puf of puffs) {
+      c.beginPath();
+      c.ellipse(cx + puf.x, cy + puf.y - 40, puf.r, puf.r * 1.2, 0, 0, Math.PI * 2);
+      c.fillStyle = puf.smoke
+        ? rgba([50, 40, 32], 0.22 * puf.life)
+        : rgba([230, 220, 210], 0.14 * puf.life);
+      c.fill();
+    }
+  }
+
+  function drawBaste(c) {
+    if (egg.basteAnim <= 0) return;
+    const p = eggPoint();
+    const a = egg.basteAnim;
+    const x = p.yx + egg.basteX * layout.panR;
+    const y0 = p.yy - layout.panR * 0.95;
+    const y1 = p.yy - layout.panR * 0.05;
+    c.save();
+    c.strokeStyle = rgba([230, 180, 60], 0.55 * a);
+    c.lineWidth = 5;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(x, y0);
+    c.lineTo(x + 6, lerp(y0, y1, 0.4 + (1 - a) * 0.6));
+    c.stroke();
+    // spoon
+    c.translate(x - 8, y0 - 6);
+    c.rotate(-0.4);
+    c.fillStyle = rgba([200, 196, 190], 0.85 * Math.min(1, a * 2));
+    c.beginPath();
+    c.ellipse(0, 0, 16, 10, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillRect(8, -3, 36, 6);
+    c.restore();
+  }
+
+  function draw(tSec) {
+    const { w, h, cx, cy, panR } = layout;
+    drawBackground(ctx, w, h);
+    drawFlames(ctx, cx, cy, panR, egg.pan, tSec);
+    drawPan(ctx, cx, cy, panR);
+    if (egg.spread > 0.02) drawEgg(ctx);
+    drawBaste(ctx);
+    drawParticles(ctx);
+
+    // nameplate on title already handled by overlay
+    if (mode === "play" || mode === "intro") {
+      // small heat label on stove
+      ctx.save();
+      ctx.font = "13px 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif";
+      ctx.fillStyle = "rgba(244, 232, 212, 0.55)";
+      ctx.textAlign = "center";
+      const label = egg.heat === 0 ? (egg.pan > 0.08 ? "余温" : "关火") : HEAT_NAME[egg.heat];
+      ctx.fillText(label, cx, cy + panR * 1.22);
+      ctx.restore();
+    }
+  }
+
+  // ---------- hints ----------
+  function playHint() {
+    if (mode !== "play") return;
+    const s = egg;
+    if (s.broken) return;
+    if (s.burn > 0.28 || s.edge > 0.9) {
+      hintEl.textContent = "要糊了！赶紧起锅，或者先把火关小。";
+      return;
+    }
+    if (s.yolk >= 0.62) {
+      hintEl.textContent = "蛋黄已经老了，再煎也救不回来。";
+      return;
+    }
+    if (s.yolk > 0.42) {
+      hintEl.textContent = "再煎蛋黄就要老了，这会儿该起锅了。";
+      return;
+    }
+    if (s.flipped && s.yolk > 0.32) {
+      hintEl.textContent = "翻过面了，蛋黄会熟得更快，留意别老。";
+      return;
+    }
+    const whiteOk = s.white >= WIN.white;
+    const edgeOk = s.edge >= WIN.edgeMin && s.edge <= WIN.edgeMax;
+    const yolkOk = s.yolk <= WIN.yolk;
+    if (whiteOk && edgeOk && yolkOk && s.burn < WIN.burn) {
+      if ((s.platedWindow || 0) > 2.0) {
+        hintEl.textContent = "再等就要过了，赶紧起锅。";
+      } else {
+        hintEl.textContent = "焦边出来了，蛋黄还嫩——这会儿起锅正好。";
+      }
+      return;
+    }
+    if (s.edge >= 0.35 && s.edge < WIN.edgeMin) {
+      hintEl.textContent = "边缘开始上色了，再等它变成深一点的焦黄。";
+      return;
+    }
+    if (s.white < 0.4) {
+      hintEl.textContent = "蛋白还是透明的，先让它定型。也可以淋一勺热油。";
+      return;
+    }
+    if (s.white < WIN.white) {
+      hintEl.textContent = "蛋白在凝固，边缘还没完全焦好。大火能更快上色，但要盯着。";
+      return;
+    }
+    if (s.edge < WIN.edgeMin) {
+      hintEl.textContent = "蛋白定住了，但还没有焦边。把火开大一点点，盯着边缘。";
+      return;
+    }
+    hintEl.textContent = "看好边缘颜色，焦黄就可以起锅。";
+  }
+
+  // ---------- overlays ----------
+  function showTitle() {
+    mode = "title";
+    resetRun(true);
+    overlay.classList.remove("play", "is-result");
+    overlay.classList.add("is-title");
+    card.innerHTML = `
+      <h2>焦边流心</h2>
+      <div class="tagline">煎一枚荷包蛋</div>
+      <div class="howto">
+        目标是一枚<strong>边缘焦脆、蛋黄流心、蛋白定型</strong>的荷包蛋。<br />
+        键盘 1 2 3 4 控火（1 关火，2 小火，3 中火，4 大火），空格淋油，按住 F 蓄力翻面（绿区松手，按满变红会摊碎），回车起锅，R 随时重开。<br />
+        翻面不是必须的。太猛或太早会摊碎，蛋白没定型时别戳蛋黄。结算后按 R 再来，回车不会直接开下一局。
+      </div>
+      <button type="button" class="go" id="btn-start">开火</button>
+    `;
+    card.querySelector("#btn-start").addEventListener("click", startGame);
+    syncButtons();
+  }
+
+  function showOverlay() {
+    overlay.classList.remove("play", "is-title");
+    overlay.classList.add("is-result");
+    if (mode !== "result" || !result) return;
+    const word = result.win ? "过关" : "出局";
+    const cls = result.win ? "win" : "fail";
+    const note = result.win ? `<p class="why">${result.note || result.why}</p>` : `<p class="why">${result.why}</p>`;
+    const eggWhy = result.win ? `<div class="reason">${result.title}</div>` : `<div class="reason">${result.title}</div>`;
+    const easter = result.easter ? `<div class="easter">${result.easter}</div>` : "";
+    card.innerHTML = `
+      <div class="result-word ${cls}">${word}</div>
+      ${eggWhy}
+      ${note}
+      ${easter}
+      <button type="button" class="go" id="btn-again">再来一枚（R）</button>
+    `;
+    card.querySelector("#btn-again").addEventListener("click", startGame);
+  }
+
+  function startGame() {
+    ensureAudio();
+    if (audio.ctx && audio.ctx.state === "suspended") audio.ctx.resume();
+    resetRun(false);
+    mode = "intro";
+    egg.spread = 0.12;
+    overlay.classList.add("play");
+    overlay.classList.remove("is-title", "is-result");
+    hintEl.textContent = "蛋打进去了。锅是热的，先看着蛋白凝固。";
+    syncButtons();
+  }
+
+  function syncButtons() {
+    const playing = mode === "play";
+    heatBtns.forEach((b) => {
+      const h = +b.dataset.heat;
+      b.disabled = !playing;
+      b.className = "";
+      if (playing && egg.heat === h) b.classList.add("active-" + Math.max(1, h));
+      if (playing && h === 0 && egg.heat === 0) b.classList.add("active-1");
+    });
+    btnBaste.disabled = !playing;
+    btnFlip.disabled = !playing;
+    btnPlate.disabled = !playing;
+  }
+
+  // ---------- input ----------
+  heatBtns.forEach((b) => {
+    b.addEventListener("click", () => setHeat(+b.dataset.heat));
+  });
+  btnBaste.addEventListener("click", () => {
+    ensureAudio();
+    doBaste();
+    btnBaste.blur();
+  });
+  btnPlate.addEventListener("click", () => {
+    plateUp();
+    btnPlate.blur();
+  });
+
+  function beginCharge() {
+    if (mode !== "play" || egg.broken) return;
+    charging = true;
+    charge = 0;
+    chargeEl.style.display = "block";
+  }
+  function endCharge() {
+    if (!charging) return;
+    const f = charge;
+    charging = false;
+    chargeEl.style.display = "none";
+    doFlip(f);
+    charge = 0;
+  }
+
+  btnFlip.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    ensureAudio();
+    beginCharge();
+  });
+  btnFlip.addEventListener("mouseup", endCharge);
+  btnFlip.addEventListener("mouseleave", () => {
+    if (charging && !pointer.down) endCharge();
+  });
+  btnFlip.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    ensureAudio();
+    beginCharge();
+  }, { passive: false });
+  btnFlip.addEventListener("touchend", (e) => {
+    e.preventDefault();
+    endCharge();
+  });
+
+  window.addEventListener("mouseup", (e) => {
+    if (e.button === 0 && charging && e.target !== btnFlip) {
+      // if charge started on the button and released elsewhere
+      if (!pointer.fromPan) endCharge();
+    }
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (mode === "title") {
+      startGame();
+      return;
+    }
+    if (mode === "result") return;
+    if (mode !== "play") return;
+    const p = canvasPoint(e);
+    pointer.down = true;
+    pointer.x = p.x;
+    pointer.y = p.y;
+    pointer.t = performance.now();
+    pointer.fromPan = inPan(p.x, p.y);
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (!pointer.down) return;
+    const p = canvasPoint(e);
+    const dt = Math.max(16, performance.now() - pointer.t);
+    const dx = p.x - pointer.x;
+    const dy = p.y - pointer.y;
+    const dist = Math.hypot(dx, dy);
+    const speed = dist / (dt / 1000); // px/s
+    pointer.down = false;
+    if (mode !== "play") return;
+    if (pointer.fromPan && dist > 36 && speed > 280) {
+      const force = clamp((speed - 200) / 1400, 0.15, 1);
+      doFlip(force);
+    } else if (pointer.fromPan && dist < 18) {
+      if (inYolk(p.x, p.y)) pokeYolk();
+    }
+    pointer.fromPan = false;
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat && e.key !== "F" && e.key !== "f") return;
+    if ((e.key === "r" || e.key === "R") && (mode === "play" || mode === "intro" || mode === "result")) {
+      e.preventDefault();
+      charging = false;
+      charge = 0;
+      chargeEl.style.display = "none";
+      startGame();
+      return;
+    }
+    if (mode === "title" && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      startGame();
+      return;
+    }
+    if (mode === "result") {
+      // 回车 / 空格不再直接开下一局，避免失败画面被闪过去
+      if (e.key === "Enter" || e.key === " ") e.preventDefault();
+      return;
+    }
+    if (mode !== "play") return;
+    if (e.key === "1" || e.key === "0") setHeat(0);
+    else if (e.key === "2") setHeat(1);
+    else if (e.key === "3") setHeat(2);
+    else if (e.key === "4") setHeat(3);
+    else if (e.key === " ") {
+      e.preventDefault();
+      doBaste();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      plateUp();
+    } else if (e.key === "f" || e.key === "F") {
+      e.preventDefault();
+      if (!charging && !e.repeat) beginCharge();
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    if ((e.key === "f" || e.key === "F") && charging) {
+      e.preventDefault();
+      endCharge();
+    }
+  });
+
+  muteBtn.addEventListener("click", () => {
+    audio.muted = !audio.muted;
+    muteBtn.textContent = audio.muted ? "声音：关" : "声音：开";
+    if (audio.muted && audio.sizzle) {
+      audio.sizzle.gain.gain.value = 0;
+    } else {
+      ensureAudio();
+    }
+    muteBtn.blur();
+  });
+
+  window.addEventListener("resize", resize);
+
+  // ---------- loop ----------
+  let hintClock = 0;
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    const dt = lastTs ? clamp((ts - lastTs) / 1000, 0, 0.05) : 0.016;
+    lastTs = ts;
+    const tSec = ts / 1000;
+
+    if (mode === "intro") {
+      egg.spread = Math.min(1, egg.spread + dt * 1.35);
+      if (egg.spread >= 1) {
+        mode = "play";
+        syncButtons();
+      }
+      spawnParticles(dt);
+    } else if (mode === "play") {
+      cook(egg, dt);
+      if (egg.spread < 1) egg.spread = 1;
+      spawnParticles(dt);
+      if (charging) {
+        charge = Math.min(1, charge + dt / 1.05);
+        chargeBar.style.width = (charge * 100).toFixed(1) + "%";
+        chargeEl.className = charge < 0.28 ? "warn" : charge > 0.88 ? "bad" : "ok";
+      }
+      hintClock += dt;
+      if (hintClock > 0.45) {
+        hintClock = 0;
+        playHint();
+      }
+      setSizzle(egg.pan, egg.burn > 0.2 || egg.edge > 0.88);
+      if (!window.FriedEgg.pauseAuto) {
+        if (egg.burn >= 0.55 || egg.edge >= 1.08) finish(judgeState(egg));
+        else if (egg.yolk >= 0.7) finish(judgeState(egg));
+      }
+    } else if (mode === "title" || mode === "result") {
+      spawnParticles(dt * 0.4);
+      if (mode === "result" && (egg.broken || egg.burn > 0.2)) spawnParticles(dt);
+    }
+
+    draw(tSec);
+  }
+
+  // ---------- public API for verification ----------
+  window.FriedEgg = {
+    getMode: () => mode,
+    getState: () => ({ ...egg, mode, charge, result }),
+    setHeat,
+    baste: doBaste,
+    flip: doFlip,
+    plate: plateUp,
+    start: startGame,
+    showTitle,
+    judge: () => judgeState(egg),
+    apply(partial) {
+      Object.assign(egg, partial);
+      if (partial.spread == null) egg.spread = 1;
+      bubbles.length = 0;
+      puffs.length = 0;
+      splashes.length = 0;
+      syncButtons();
+    },
+    step(seconds) {
+      const steps = Math.max(1, Math.round(seconds * 60));
+      const dt = seconds / steps;
+      const prev = mode;
+      if (mode !== "play") {
+        mode = "play";
+        egg.spread = 1;
+      }
+      for (let i = 0; i < steps; i++) cook(egg, dt);
+      return { ...egg, mode: prev };
+    },
+    evaluate: judgeState,
+    pauseAuto: false,
+    constants: { HEAT_POWER, WHITE_RATE, EDGE_RATE, EDGE_EXP, YOLK_RATE, BURN_COEF, WIN },
+  };
+
+  resize();
+  showTitle();
+  requestAnimationFrame(frame);
+})();
+  </script>
+</body>
+</html>
